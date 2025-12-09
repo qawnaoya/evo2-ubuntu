@@ -1,0 +1,43 @@
+Bootstrap: docker
+From: nvidia/cuda:12.8.1-cudnn-devel-ubuntu24.04
+
+%files
+    pyproject.toml /usr/local/src/app/
+    uv.lock /usr/local/src/app/
+    .python-version /usr/local/src/app/
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update -y
+    apt-get install -y build-essential cmake
+    apt-get install -y python3
+    apt-get install -y python3-pip
+    apt-get install -y python3-venv
+    apt-get install -y curl ca-certificates
+
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+
+    mv /root/.local/bin/uv /usr/local/bin/
+    mv /root/.local/bin/uvx /usr/local/bin/
+
+    # 依存パッケージのインストール
+    cd /usr/local/src/app
+
+    # --- NEW LINES TO ADD ---
+    echo '--- Patching pyproject.toml for flash-attn build dependency ---'
+    echo '[tool.uv.extra-build-dependencies]' >> pyproject.toml
+    echo 'flash-attn = ["torch"]' >> pyproject.toml
+
+    echo "--- Running uv sync to install dependencies ---"
+    # pyproject.toml とロックファイル (uv.lock) に基づき、依存関係をインストール
+    # (コンテナのグローバルな site-packages にインストールされます)
+    uv sync
+
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+%environment
+    export LC_ALL=C
+    export LANG=C.UTF-8
